@@ -88,3 +88,57 @@ describe("secret storage", () => {
     expect(jobSecret()).not.toContain("unit-test-secret");
   });
 });
+
+import { fmtDuration, parseDuration } from "@/lib/format";
+import { parseDriveUrl, parseOpenGraph } from "@/lib/drive-link";
+
+describe("durations", () => {
+  it("reads Jira-style amounts", () => {
+    expect(parseDuration("2h 30m")).toBe(150);
+    expect(parseDuration("1d")).toBe(480);
+    expect(parseDuration("1w 2d")).toBe(2400 + 960);
+    expect(parseDuration("1.5")).toBe(90);
+    expect(parseDuration("45m")).toBe(45);
+    expect(parseDuration("soon")).toBeNull();
+    expect(parseDuration("")).toBeNull();
+  });
+  it("formats minutes back", () => {
+    expect(fmtDuration(150)).toBe("2h 30m");
+    expect(fmtDuration(3360)).toBe("1w 2d");
+    expect(fmtDuration(0)).toBe("0m");
+  });
+});
+
+describe("Google Drive links", () => {
+  it("accepts Drive and Docs addresses and finds the file id", () => {
+    expect(parseDriveUrl("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing")).toMatchObject({ kind: "file", fileId: "1AbCdEfGhIjKlMnOp" });
+    expect(parseDriveUrl("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOp/edit#gid=0")).toMatchObject({ kind: "sheet" });
+    expect(parseDriveUrl("https://docs.google.com/document/u/0/d/1AbCdEfGhIjKlMnOp/edit")).toMatchObject({ kind: "doc" });
+    expect(parseDriveUrl("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp")).toMatchObject({ kind: "folder" });
+    expect(parseDriveUrl("https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp")).toMatchObject({ fileId: "1AbCdEfGhIjKlMnOp" });
+  });
+  it("refuses anything that is not Google Drive", () => {
+    for (const bad of [
+      "http://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view",
+      "https://drive.google.com.evil.example/file/d/1AbCdEfGhIjKlMnOp",
+      "https://evil.example/?u=https://drive.google.com/",
+      "https://user@drive.google.com/file/d/1AbCdEfGhIjKlMnOp",
+      "https://drive.google.com:8443/file/d/1AbCdEfGhIjKlMnOp",
+      "http://169.254.169.254/latest/meta-data",
+      "javascript:alert(1)",
+      "not a link",
+    ]) {
+      expect(parseDriveUrl(bad)).toBeNull();
+    }
+  });
+  it("reads Open Graph tags in either attribute order", () => {
+    const og = parseOpenGraph(
+      `<html><head><title>Fallback - Google Drive</title>
+       <meta property="og:title" content="Diwali brief &amp; plan.pdf">
+       <meta content="https://lh3.googleusercontent.com/abc=w1200" property="og:image">
+       <meta name='description' content='A short summary'></head></html>`,
+    );
+    expect(og).toEqual({ title: "Diwali brief & plan.pdf", description: "A short summary", image: "https://lh3.googleusercontent.com/abc=w1200" });
+    expect(parseOpenGraph("<title>Only a title</title>").title).toBe("Only a title");
+  });
+});

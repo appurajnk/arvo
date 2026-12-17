@@ -3,9 +3,9 @@ import { prisma } from "./db";
 import { can, canOnProject, canOnTask, taskViewWhere } from "./permissions";
 import { Forbidden, type MemberContext } from "./session";
 import { notify, usersWithPermission } from "./notify";
-import { APPROVAL, PRIORITY, STATUS } from "./help";
+import { APPROVAL, PRIORITY, RESOLUTION, STATUS } from "./help";
 import { rankBetween } from "./sprint-math";
-import { taskKey } from "./format";
+import { fmtDuration, taskKey } from "./format";
 
 export type CampaignInput = {
   promoType?: PromoType;
@@ -23,7 +23,12 @@ export type TaskInput = {
   clientId?: string | null;
   assigneeId?: string | null;
   channelId?: string | null;
+  reporterId?: string | null;
+  startDate?: Date | null;
   dueDate?: Date | null;
+  labels?: string[];
+  estimateMinutes?: number | null;
+  resolution?: string | null;
   priority?: Priority;
   statusCategory?: StatusCategory;
   workflowStatusId?: string | null;
@@ -85,6 +90,21 @@ export function toTaskView(t: TaskRow) {
   };
 }
 
+/** Tidies labels: no spaces, no duplicates, at most 20. */
+export function cleanLabels(labels: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of labels) {
+    const l = raw.trim().replace(/\s+/g, "-").replace(/,/g, "").slice(0, 30);
+    if (l && !out.some((x) => x.toLowerCase() === l.toLowerCase())) out.push(l);
+  }
+  return out.slice(0, 20);
+}
+
+async function watcherIds(taskId: string): Promise<string[]> {
+  const rows = await prisma.taskWatcher.findMany({ where: { taskId }, select: { userId: true } });
+  return rows.map((r) => r.userId);
+}
+
 /** Lists tasks the member may view, with extra filters. */
 export async function listTasks(ctx: MemberContext, where: Prisma.TaskWhereInput = {}, orderBy: Prisma.TaskOrderByWithRelationInput[] = [{ rank: "asc" }]) {
   const scope = taskViewWhere(ctx.actor);
@@ -104,7 +124,7 @@ async function loadTask(ctx: MemberContext, id: string) {
   return task;
 }
 
-function mayEdit(ctx: MemberContext, task: { assigneeId: string | null; reporterId: string | null; projectId: string | null; type: TaskType }) {
+export function mayEdit(ctx: MemberContext, task: { assigneeId: string | null; reporterId: string | null; projectId: string | null; type: TaskType }) {
   if (canOnTask(ctx.actor, "edit", task)) return true;
   return task.type === "EPIC" && can(ctx.perms, "campaigns", "edit");
 }
@@ -193,7 +213,11 @@ export async function createTask(ctx: MemberContext, input: TaskInput) {
         assigneeId: input.assigneeId ?? null,
         reporterId: ctx.user.id,
         channelId: input.channelId ?? null,
+        startDate: input.startDate ?? null,
         dueDate: input.dueDate ?? null,
+        labels: cleanLabels(input.labels ?? []),
+        estimateMinutes: input.estimateMinutes ?? null,
+        resolution: statusCategory === "DONE" ? "DONE" : null,
         priority: input.priority ?? "MEDIUM",
         statusCategory,
         workflowStatusId,
@@ -256,6 +280,28 @@ export async function updateTask(ctx: MemberContext, id: string, patch: TaskPatc
   if (patch.dueDate !== undefined && (patch.dueDate?.getTime() ?? null) !== (task.dueDate?.getTime() ?? null)) {
     data.dueDate = patch.dueDate;
     log("deadline", task.dueDate?.toISOString().slice(0, 10), patch.dueDate?.toISOString().slice(0, 10));
+  }
+  if (patch.startDate !== undefined && (patch.startDate?.getTime() ?? null) !== (task.startDate?.getTime() ?? null)) {
+    data.startDate = patch.startDate;
+    log("start date", task.startDate?.toISOString().slice(0, 10), patch.startDate?.toISOString().slice(0, 10));
+  }
+  if (patch.labels !== undefined) {
+    const labels = cleanLabels(patch.labels);
+    if (labels.join(",") !== task.labels.join(",")) {
+      data.labels = labels;
+      log("labels", task.labels.join(", "), labels.join(", ") || "none");
+    }
+  }
+  if (patch.estimateMinutes !== undefined && patch.estimateMinutes !== task.estimateMinutes) {
+    data.estimateMinutes = patch.estimateMinutes;
+    log("estimate", task.estimateMinutes ? fmtDuration(task.estimateMinutes) : "", patch.estimateMinutes ? fmtDuration(patch.estimateMinutes) : "none");
+  }
+  if (patch.reporterId !== undefined && patch.reporterId && patch.reporterId !== task.reporterId) {
+    const u = await prisma.user.findFirst({ where: { id: patch.reporterId, memberships: { some: { organizationId: ctx.orgId } } }, select: { name: true } });
+    if (u) {
+      data.reporterId = patch.reporterId;
+      log("reporter", "", u.name);
+    }
   }
   if (patch.storyPoints !== undefined && patch.storyPoints !== task.storyPoints) {
     data.storyPoints = patch.storyPoints;
@@ -334,6 +380,11 @@ export async function updateTask(ctx: MemberContext, id: string, patch: TaskPatc
   if (category !== task.statusCategory || moved) {
     data.statusCategory = category;
     data.completedAt = category === "DONE" ? (task.completedAt ?? new Date()) : null;
+    data.resolution = category === "DONE" ? (task.resolution ?? "DONE") : null;
+  }
+  if (patch.resolution && category === "DONE" && patch.resolution in RESOLUTION && patch.resolution !== task.resolution) {
+    data.resolution = patch.resolution;
+    log("resolution", task.resolution ? RESOLUTION[task.resolution]?.label : "", RESOLUTION[patch.resolution]!.label);
   }
 
   if (patch.sprintId !== undefined && patch.sprintId !== task.sprintId && task.type !== "EPIC" && !moved) {
@@ -376,7 +427,7 @@ export async function updateTask(ctx: MemberContext, id: string, patch: TaskPatc
   }
   if (category === "DONE" && task.statusCategory !== "DONE") {
     await notify(
-      [task.reporterId],
+      [task.reporterId, ...(await watcherIds(task.id))],
       { title: `Completed: ${updated.title}`, body: `${ctx.user.name} marked this task done.`, link: `/tasks?open=${task.id}`, orgId: ctx.orgId },
       ctx.user.id,
     );
@@ -460,7 +511,7 @@ export async function addComment(ctx: MemberContext, id: string, body: string) {
   const link = `/tasks?open=${task.id}`;
   await notify(mentioned, { title: `${ctx.user.name} mentioned you`, body: `On "${task.title}": ${text.slice(0, 200)}`, link, orgId: ctx.orgId }, ctx.user.id);
   await notify(
-    [task.assigneeId, task.reporterId].filter((u) => !mentioned.includes(u ?? "")),
+    [task.assigneeId, task.reporterId, ...(await watcherIds(task.id))].filter((u) => !mentioned.includes(u ?? "")),
     { title: `New comment: ${task.title}`, body: `${ctx.user.name}: ${text.slice(0, 200)}`, link, orgId: ctx.orgId },
     ctx.user.id,
   );
@@ -478,6 +529,11 @@ export async function getTaskDetail(ctx: MemberContext, id: string) {
       comments: { include: { author: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
       history: { include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 60 },
       attachments: { include: { uploadedBy: { select: { name: true } } }, orderBy: { createdAt: "desc" } },
+      links: { include: { addedBy: { select: { name: true } } }, orderBy: { createdAt: "desc" } },
+      watchers: { include: { user: { select: { id: true, name: true } } } },
+      workLogs: { include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 100 },
+      relationsFrom: { include: { to: { include: taskInclude } } },
+      relationsTo: { include: { from: { include: taskInclude } } },
     },
   });
   if (!task) return null;
@@ -492,11 +548,30 @@ export async function getTaskDetail(ctx: MemberContext, id: string) {
       ])
     : [[], [], []];
 
+  const spent = await prisma.workLog.aggregate({ where: { taskId: task.id }, _sum: { minutes: true } });
+  const mayView = (t: TaskRow) => canOnTask(ctx.actor, "view", t) || (t.type === "EPIC" && can(ctx.perms, "campaigns", "view"));
+  const related = (id: string, kind: string, t: TaskRow) => {
+    const v = toTaskView(t);
+    return { id, kind, task: { id: v.id, key: v.key, type: v.type, title: v.title, statusCategory: v.statusCategory, statusName: v.statusName, assigneeName: v.assigneeName } };
+  };
+  const relations = [
+    ...task.relationsFrom.filter((r) => mayView(r.to)).map((r) => related(r.id, r.type === "BLOCKS" ? "blocks" : r.type === "DUPLICATES" ? "duplicates" : "relates", r.to)),
+    ...task.relationsTo.filter((r) => mayView(r.from)).map((r) => related(r.id, r.type === "BLOCKS" ? "blockedBy" : r.type === "DUPLICATES" ? "duplicatedBy" : "relates", r.from)),
+  ];
+
   return {
     task: {
       ...toTaskView(task),
       description: task.description,
       channelId: task.channelId,
+      reporterId: task.reporterId,
+      startDate: task.startDate?.toISOString() ?? null,
+      labels: task.labels,
+      estimateMinutes: task.estimateMinutes,
+      spentMinutes: spent._sum.minutes ?? 0,
+      resolution: task.resolution,
+      updatedAt: task.updatedAt.toISOString(),
+      completedAt: task.completedAt?.toISOString() ?? null,
       reporterName: task.reporter?.name ?? null,
       parentTitle: task.parent?.title ?? null,
       createdAt: task.createdAt.toISOString(),
@@ -514,6 +589,11 @@ export async function getTaskDetail(ctx: MemberContext, id: string) {
     comments: task.comments.map((c) => ({ id: c.id, body: c.body, author: c.author?.name ?? "Someone", at: c.createdAt.toISOString() })),
     history: task.history.map((h) => ({ id: h.id, field: h.field, from: h.fromValue, to: h.toValue, user: h.user?.name ?? "System", at: h.createdAt.toISOString() })),
     attachments: task.attachments.map((a) => ({ id: a.id, name: a.name, size: a.size, by: a.uploadedBy?.name ?? "", at: a.createdAt.toISOString() })),
+    links: task.links.map((l) => ({ id: l.id, url: l.url, kind: l.kind, title: l.title, description: l.description, image: l.image, isPublic: l.isPublic, by: l.addedBy?.name ?? "", at: l.createdAt.toISOString() })),
+    watchers: task.watchers.map((w) => ({ id: w.user.id, name: w.user.name })),
+    watching: task.watchers.some((w) => w.userId === ctx.user.id),
+    workLogs: task.workLogs.map((w) => ({ id: w.id, minutes: w.minutes, note: w.note, user: w.user?.name ?? "Someone", mine: w.userId === ctx.user.id, at: w.createdAt.toISOString() })),
+    relations,
     statuses: statuses.map((s) => ({ id: s.id, name: s.name, category: s.category })),
     sprints: sprints.map((s) => ({ id: s.id, name: s.name, state: s.state })),
     epics: epics.filter((e) => e.id !== task.id),

@@ -34,12 +34,12 @@ export function Modal({ open, onOpenChange, title, description, children, wide }
 }
 
 /** Right-hand side panel for records with a lot of detail. */
-export function SidePanel({ open, onOpenChange, title, children }: Omit<Props, "wide" | "description">) {
+export function SidePanel({ open, onOpenChange, title, children, wide }: Omit<Props, "description">) {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="anim-fade fixed inset-0 z-50 bg-black/35" />
-        <D.Content aria-describedby={undefined} className="anim-slide scroll-thin fixed inset-y-0 right-0 z-50 w-full max-w-[720px] overflow-y-auto bg-bg p-5 sm:p-7">
+        <D.Content aria-describedby={undefined} className={cn("anim-slide scroll-thin fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-bg p-5 sm:p-7", wide ? "max-w-[1120px]" : "max-w-[720px]")}>
           <div className="mb-4 flex items-start justify-between gap-4">
             <D.Title asChild>
               <div className="min-w-0 flex-1">{title}</div>

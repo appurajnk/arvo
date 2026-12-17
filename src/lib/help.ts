@@ -65,6 +65,22 @@ export const SCOPE: Legend = {
   all: { label: "All", tone: "mint", help: "Every record in the agency." },
 };
 
+export const RESOLUTION: Legend = {
+  DONE: { label: "Done", tone: "mint", help: "The work was completed." },
+  WONT_DO: { label: "Won't do", tone: "sand", help: "Closed without doing the work." },
+  DUPLICATE: { label: "Duplicate", tone: "lilac", help: "The same work is tracked in another task." },
+  CANNOT_REPRODUCE: { label: "Cannot reproduce", tone: "butter", help: "The reported problem could not be seen again." },
+};
+
+/** How one task can be linked to another. Each entry reads as "this task <label> the other". */
+export const RELATION: Legend = {
+  blocks: { label: "blocks", tone: "rose", help: "The other task cannot start or finish until this one is done." },
+  blockedBy: { label: "is blocked by", tone: "peach", help: "This task is waiting on the other one." },
+  relates: { label: "relates to", tone: "sky", help: "The two tasks are connected, with no order between them." },
+  duplicates: { label: "duplicates", tone: "lilac", help: "This task repeats the other one." },
+  duplicatedBy: { label: "is duplicated by", tone: "lilac", help: "The other task repeats this one." },
+};
+
 export const OVERDUE: LegendItem = { label: "Overdue", tone: "rose", help: "The deadline has passed and the task is not done." };
 
 /** Plain-language explanations, keyed by where they appear. */
@@ -117,6 +133,16 @@ export const HELP = {
   comments: "Discussion about this task. Type @ followed by a person's name to notify them.",
   attachments: "Files for this task, such as briefs and drafts. Stored in the storage bucket set up by the platform admin.",
   history: "A log of every change made to this task and who made it.",
+  taskReporter: "The person who raised the task and should hear when it is done. Defaults to whoever created it.",
+  taskLabels: "Free-form tags for grouping and finding tasks, for example 'diwali' or 'needs-copy'. Type one and press Enter.",
+  taskStart: "The day work is planned to begin.",
+  taskResolution: "How the task ended. Set when a task is moved to a Done column and cleared if it is reopened.",
+  timeTracking: "Compare the time planned with the time spent. Write amounts like 2h 30m, 1d or 1w - a day is 8 hours and a week is 5 days.",
+  taskEstimate: "How long the work is expected to take in total, for example 4h or 2d.",
+  workLog: "Each entry records time someone spent on this task. The total is compared with the estimate.",
+  linkedTasks: "Connections to other tasks, such as one task blocking another. See the legend for each link type.",
+  watchers: "People who follow this task. Watchers are notified of new comments and when the task is done.",
+  driveLinks: "Links to files in Google Drive, Docs, Sheets or Slides. If the file is shared as 'Anyone with the link', Arvo shows its title and preview image; otherwise it is kept as a plain link that opens for people with access.",
 
   // campaign fields
   promoType: "Whether the campaign runs online, offline or both.",

@@ -58,3 +58,35 @@ export function initials(name: string): string {
 export function taskKey(projectKey: string | null | undefined, number: number | null | undefined): string {
   return projectKey && number ? `${projectKey}-${number}` : "";
 }
+
+/**
+ * Reads a time amount the way Jira does: "2h 30m", "1d", "1w 2d", or a bare number of hours.
+ * A day is 8 working hours and a week is 5 days. Returns minutes, or null when it cannot be read.
+ */
+export function parseDuration(input: string | null | undefined): number | null {
+  const s = (input ?? "").trim().toLowerCase();
+  if (!s) return null;
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s) * 60);
+  const unit: Record<string, number> = { w: 2400, d: 480, h: 60, m: 1 };
+  let total = 0;
+  let rest = s;
+  while (rest) {
+    const m = rest.match(/^(\d+(?:\.\d+)?)\s*([wdhm])\s*/);
+    if (!m) return null;
+    total += Number(m[1]) * unit[m[2]!]!;
+    rest = rest.slice(m[0].length);
+  }
+  return Math.round(total);
+}
+
+export function fmtDuration(minutes: number | null | undefined): string {
+  if (!minutes || minutes <= 0) return "0m";
+  let left = Math.round(minutes);
+  const parts: string[] = [];
+  for (const [label, size] of [["w", 2400], ["d", 480], ["h", 60], ["m", 1]] as const) {
+    const n = Math.floor(left / size);
+    if (n) parts.push(`${n}${label}`);
+    left -= n * size;
+  }
+  return parts.join(" ");
+}
