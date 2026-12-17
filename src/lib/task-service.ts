@@ -6,6 +6,7 @@ import { notify, usersWithPermission } from "./notify";
 import { APPROVAL, PRIORITY, RESOLUTION, STATUS } from "./help";
 import { rankBetween } from "./sprint-math";
 import { fmtDuration, taskKey } from "./format";
+import { assertCanPause, assertCanStart, closeEntry, openEntry } from "./work-tracking";
 
 export type CampaignInput = {
   promoType?: PromoType;
@@ -83,6 +84,10 @@ export function toTaskView(t: TaskRow) {
     sprintName: t.sprint?.name ?? null,
     storyPoints: t.storyPoints,
     rank: t.rank,
+    paused: Boolean(t.pausedAt) && t.statusCategory === "IN_PROGRESS",
+    startedAt: t.startedAt ? t.startedAt.toISOString() : null,
+    activeSince: t.activeSince ? t.activeSince.toISOString() : null,
+    workSeconds: t.workSeconds,
     isCampaign: Boolean(t.campaign),
     subtaskCount: t._count.subtasks,
     commentCount: t._count.comments,
@@ -199,9 +204,12 @@ export async function createTask(ctx: MemberContext, input: TaskInput) {
     }
   }
 
+  const startsActive = statusCategory === "IN_PROGRESS" && type !== "EPIC";
+  if (startsActive && input.assigneeId) await assertCanStart(prisma, { orgId: ctx.orgId, userId: input.assigneeId, actingUserId: ctx.user.id });
+
   const task = await prisma.$transaction(async (tx) => {
     const number = projectId ? await nextNumber(tx, projectId) : null;
-    return tx.task.create({
+    const created = await tx.task.create({
       data: {
         organizationId: ctx.orgId,
         projectId,
@@ -241,17 +249,19 @@ export async function createTask(ctx: MemberContext, input: TaskInput) {
         history: { create: { userId: ctx.user.id, field: "created", toValue: title } },
       },
     });
+    if (!startsActive) return created;
+    return tx.task.update({ where: { id: created.id }, data: await openEntry(tx, created.id, created.assigneeId, new Date(), null) });
   });
 
   await notify(
     [task.assigneeId],
-    { title: `Assigned to you: ${title}`, body: `${ctx.user.name} assigned you a task.`, link: `/tasks?open=${task.id}`, orgId: ctx.orgId },
+    { kind: "assigned", title: `Assigned to you: ${title}`, body: `${ctx.user.name} assigned you a task.`, link: `/tasks?open=${task.id}`, orgId: ctx.orgId },
     ctx.user.id,
   );
   return task;
 }
 
-export type TaskPatch = Partial<Omit<TaskInput, "parentId" | "type">> & { type?: TaskType };
+export type TaskPatch = Partial<Omit<TaskInput, "parentId" | "type">> & { type?: TaskType; /** true pauses the timer, false resumes it */ paused?: boolean };
 
 export async function updateTask(ctx: MemberContext, id: string, patch: TaskPatch) {
   const task = await loadTask(ctx, id);
@@ -400,7 +410,39 @@ export async function updateTask(ctx: MemberContext, id: string, patch: TaskPatc
     }
   }
 
+  // ---- pause, work-in-progress limits and the timer ----
+  const now = new Date();
+  const tracked = task.type !== "EPIC";
+  const nextAssignee = patch.assigneeId !== undefined ? patch.assigneeId : task.assigneeId;
+  const wasPaused = Boolean(task.pausedAt) && task.statusCategory === "IN_PROGRESS";
+  let nowPaused = wasPaused && category === "IN_PROGRESS";
+  if (patch.paused === true && !nowPaused) {
+    if (category !== "IN_PROGRESS" || !tracked) throw new Forbidden("Only a task that is in progress can be paused.");
+    nowPaused = true;
+  } else if (patch.paused === false) {
+    nowPaused = false;
+  }
+  const wasActive = tracked && task.statusCategory === "IN_PROGRESS" && !wasPaused;
+  const nowActive = tracked && category === "IN_PROGRESS" && !nowPaused;
+  const handedOver = nextAssignee !== task.assigneeId;
+  const usesSlot = (await prisma.task.count({ where: { parentId: task.id } })) === 0;
+  const who = { orgId: ctx.orgId, userId: nextAssignee ?? "", actingUserId: ctx.user.id, excludeTaskId: task.id };
+  if (nextAssignee && usesSlot && nowActive && (!wasActive || handedOver)) await assertCanStart(prisma, who);
+  if (nextAssignee && usesSlot && nowPaused && (!wasPaused || handedOver)) await assertCanPause(prisma, who);
+  if (nowPaused !== wasPaused) {
+    data.pausedAt = nowPaused ? now : null;
+    if (nowPaused) data.pauseCount = { increment: 1 };
+    if (category === "IN_PROGRESS") log("timer", nowPaused ? "running" : "paused", nowPaused ? "paused" : "running");
+  }
+
   const updated = await prisma.$transaction(async (tx) => {
+    let workSeconds = task.workSeconds;
+    if (task.activeSince && (!nowActive || handedOver)) {
+      const closed = await closeEntry(tx, task.id, now, workSeconds);
+      workSeconds = closed.workSeconds;
+      Object.assign(data, closed);
+    }
+    if (nowActive && (!task.activeSince || handedOver)) Object.assign(data, await openEntry(tx, task.id, nextAssignee, now, task.startedAt));
     if (moved && projectId) data.number = await nextNumber(tx, projectId);
     if (patch.campaign && task.type === "EPIC") {
       const c = patch.campaign;
@@ -421,14 +463,14 @@ export async function updateTask(ctx: MemberContext, id: string, patch: TaskPatc
   if (notifyAssignee) {
     await notify(
       [notifyAssignee],
-      { title: `Assigned to you: ${updated.title}`, body: `${ctx.user.name} assigned you a task.`, link: `/tasks?open=${task.id}`, orgId: ctx.orgId },
+      { kind: "assigned", title: `Assigned to you: ${updated.title}`, body: `${ctx.user.name} assigned you a task.`, link: `/tasks?open=${task.id}`, orgId: ctx.orgId },
       ctx.user.id,
     );
   }
   if (category === "DONE" && task.statusCategory !== "DONE") {
     await notify(
       [task.reporterId, ...(await watcherIds(task.id))],
-      { title: `Completed: ${updated.title}`, body: `${ctx.user.name} marked this task done.`, link: `/tasks?open=${task.id}`, orgId: ctx.orgId },
+      { kind: "completed", title: `Completed: ${updated.title}`, body: `${ctx.user.name} marked this task done.`, link: `/tasks?open=${task.id}`, orgId: ctx.orgId },
       ctx.user.id,
     );
   }
@@ -485,11 +527,11 @@ export async function setApproval(ctx: MemberContext, id: string, action: "submi
   const link = `/tasks?open=${task.id}`;
   if (action === "submit") {
     const reviewers = await usersWithPermission(ctx.orgId, "approvals", "approve");
-    await notify(reviewers, { title: `Review requested: ${task.title}`, body: `${ctx.user.name} submitted this for approval.`, link, orgId: ctx.orgId }, ctx.user.id);
+    await notify(reviewers, { kind: "approval", title: `Review requested: ${task.title}`, body: `${ctx.user.name} submitted this for approval.`, link, orgId: ctx.orgId }, ctx.user.id);
   } else {
     await notify(
       [task.assigneeId, task.reporterId],
-      { title: `${APPROVAL[next].label}: ${task.title}`, body: note || `${ctx.user.name} reviewed this task.`, link, orgId: ctx.orgId },
+      { kind: "approval", title: `${APPROVAL[next].label}: ${task.title}`, body: note || `${ctx.user.name} reviewed this task.`, link, orgId: ctx.orgId },
       ctx.user.id,
     );
   }
@@ -509,10 +551,10 @@ export async function addComment(ctx: MemberContext, id: string, body: string) {
   });
   const mentioned = people.filter((p) => p.name && lower.includes(`@${p.name.toLowerCase()}`)).map((p) => p.id);
   const link = `/tasks?open=${task.id}`;
-  await notify(mentioned, { title: `${ctx.user.name} mentioned you`, body: `On "${task.title}": ${text.slice(0, 200)}`, link, orgId: ctx.orgId }, ctx.user.id);
+  await notify(mentioned, { kind: "mention", title: `${ctx.user.name} mentioned you`, body: `On "${task.title}": ${text.slice(0, 200)}`, link, orgId: ctx.orgId }, ctx.user.id);
   await notify(
     [task.assigneeId, task.reporterId, ...(await watcherIds(task.id))].filter((u) => !mentioned.includes(u ?? "")),
-    { title: `New comment: ${task.title}`, body: `${ctx.user.name}: ${text.slice(0, 200)}`, link, orgId: ctx.orgId },
+    { kind: "comment", title: `New comment: ${task.title}`, body: `${ctx.user.name}: ${text.slice(0, 200)}`, link, orgId: ctx.orgId },
     ctx.user.id,
   );
 }
@@ -566,6 +608,7 @@ export async function getTaskDetail(ctx: MemberContext, id: string) {
       channelId: task.channelId,
       reporterId: task.reporterId,
       startDate: task.startDate?.toISOString() ?? null,
+      pauseCount: task.pauseCount,
       labels: task.labels,
       estimateMinutes: task.estimateMinutes,
       spentMinutes: spent._sum.minutes ?? 0,

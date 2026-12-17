@@ -83,6 +83,9 @@ model User {
   isDemo          Boolean  @default(false)
   lastLoginAt     DateTime?
   createdAt       DateTime @default(now())
+  /// Private ntfy topic this person's phone is subscribed to. Acts like a password.
+  ntfyTopic       String?  @unique
+  pushEnabled     Boolean  @default(true)
 
   memberships    Membership[]
   projectMembers ProjectMember[]
@@ -96,6 +99,7 @@ model User {
   watching       TaskWatcher[]
   workLogs       WorkLog[]
   taskLinks      TaskLink[]
+  timeEntries    TaskTimeEntry[]
 }
 
 model Organization {
@@ -322,6 +326,15 @@ model Task {
   rank             Float          @default(0)
   isDemo           Boolean        @default(false)
   completedAt      DateTime?
+  /// First time the task was moved into an in-progress column.
+  startedAt        DateTime?
+  /// Set while the task is paused (still in an in-progress column, timer stopped).
+  pausedAt         DateTime?
+  /// Set while the timer is running: the start of the current stretch of work.
+  activeSince      DateTime?
+  /// Seconds of finished stretches of work. Add (now - activeSince) for the live total.
+  workSeconds      Int            @default(0)
+  pauseCount       Int            @default(0)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
@@ -344,6 +357,7 @@ model Task {
   links          TaskLink[]
   watchers       TaskWatcher[]
   workLogs       WorkLog[]
+  timeEntries    TaskTimeEntry[]
   relationsFrom  TaskRelation[]  @relation("relationFrom")
   relationsTo    TaskRelation[]  @relation("relationTo")
 
@@ -466,6 +480,23 @@ model WorkLog {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([taskId])
+}
+
+/// One unbroken stretch of work on a task: from entering in progress (or resuming)
+/// until it is paused, finished, moved out or reassigned.
+model TaskTimeEntry {
+  id        String    @id @default(cuid())
+  taskId    String
+  userId    String?
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  seconds   Int       @default(0)
+
+  task Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([taskId])
+  @@index([userId, startedAt])
 }
 
 model Notification {

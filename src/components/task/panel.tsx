@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock, Copy, Download, ExternalLink, Eye, FolderOpen, Globe, Link2, Lock, Paperclip, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Check, Clock, Copy, Pause, Play, Download, ExternalLink, Eye, FolderOpen, Globe, Link2, Lock, Paperclip, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -28,7 +28,7 @@ import {
 import type { TaskDetail, TaskOptions } from "@/lib/task-service";
 import { APPROVAL, CAMPAIGN_STATUS, PRIORITY, PROMO_TYPE, RELATION, RESOLUTION, STATUS, TASK_TYPE, type HelpKey, type Legend } from "@/lib/help";
 import { DRIVE_KIND_LABEL } from "@/lib/drive-link";
-import { fmtDateTime, fmtDuration, toDateInput } from "@/lib/format";
+import { fmtClock, fmtDateTime, fmtDuration, toDateInput } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Avatar, Badge, Bar, Button, SectionTitle } from "@/components/ui/core";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -278,6 +278,7 @@ export function TaskPanel({ taskId, onClose, onOpenTask }: { taskId: string | nu
                 className="font-display w-full rounded-xl bg-transparent px-1 py-0.5 text-[24px] font-semibold leading-tight outline-none focus-visible:bg-field"
               />
               <div className="mt-2 flex flex-wrap items-center gap-1.5 px-1">
+                {t.paused && <Badge tone="butter">Paused</Badge>}
                 {!isEpic && <ApprovalBadge value={t.approvalStatus} />}
                 {overdue(t, timezone) && <OverdueBadge />}
                 {!detail.canEdit && <span className="text-[12px] text-faint">View only for your role</span>}
@@ -725,6 +726,31 @@ export function TaskPanel({ taskId, onClose, onOpenTask }: { taskId: string | nu
                 </select>
               )}
             </div>
+
+            {!isEpic && t.statusCategory === "IN_PROGRESS" && (
+              <div className={cn("flex items-center gap-2 rounded-3xl p-3.5", t.paused ? "tone-butter" : "tone-sky")}>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 text-[12px] font-semibold opacity-80">
+                    {t.paused ? "Paused" : "Timer running"} <InfoTip help="workTimer" label="About the timer" className="!text-current opacity-60 hover:opacity-100" />
+                  </p>
+                  <p className="font-display text-[20px] font-semibold tabular-nums" suppressHydrationWarning>
+                    {fmtClock(t.workSeconds + (t.activeSince ? Math.max(0, Math.round((Date.now() - new Date(t.activeSince).getTime()) / 1000)) : 0))}
+                  </p>
+                </div>
+                {detail.canEdit && (
+                  <Button size="sm" disabled={pending} onClick={() => save({ paused: !t.paused })}>
+                    {t.paused ? <Play size={13} /> : <Pause size={13} />} {t.paused ? "Resume" : "Pause"}
+                  </Button>
+                )}
+              </div>
+            )}
+            {!isEpic && t.statusCategory !== "IN_PROGRESS" && t.workSeconds > 0 && (
+              <p className="flex items-center gap-1.5 px-1 text-[12.5px] text-muted">
+                <Clock size={13} aria-hidden /> Time taken: <b className="tabular-nums text-ink">{fmtClock(t.workSeconds)}</b>
+                {t.pauseCount > 0 && <span>· paused {t.pauseCount}×</span>}
+                <InfoTip help="workTimer" label="About time taken" />
+              </p>
+            )}
 
             <div className="space-y-2.5 rounded-3xl bg-surface p-4">
               <h2 className="text-[13px] font-semibold">Details</h2>

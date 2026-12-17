@@ -90,3 +90,13 @@ export function fmtDuration(minutes: number | null | undefined): string {
   }
   return parts.join(" ");
 }
+
+/** A length of clock time in hours and minutes, for example "26h 10m". */
+export function fmtClock(seconds: number | null | undefined): string {
+  const s = Math.round(seconds ?? 0);
+  if (s <= 0) return "0m";
+  if (s < 60) return "<1m";
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+}

@@ -31,6 +31,7 @@ export async function runReminders() {
     const late = due < today;
     if (late && !notifyOverdue) continue;
     await notify([t.assigneeId], {
+      kind: "reminder",
       title: late ? `Reminder: overdue - ${t.title}` : `Reminder: due ${due === today ? "today" : due} - ${t.title}`,
       body: late ? `This task was due on ${due} and is not done.` : `This task is due on ${due}.`,
       link,

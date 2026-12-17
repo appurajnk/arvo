@@ -1,5 +1,6 @@
 "use server";
 
+import { syncColumnTracking } from "@/lib/work-tracking";
 import { z } from "zod";
 import { run } from "@/lib/action";
 import { prisma } from "@/lib/db";
@@ -212,6 +213,7 @@ export async function updateStatusAction(statusId: string, values: { name?: stri
             ]
           : [prisma.task.updateMany({ where: { workflowStatusId: status.id }, data: { statusCategory: cat, completedAt: null } })]),
       ]);
+      await syncColumnTracking(status.id, cat);
     } else if (name !== status.name) {
       await prisma.workflowStatus.update({ where: { id: status.id }, data: { name } });
     }

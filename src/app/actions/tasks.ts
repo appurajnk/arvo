@@ -89,6 +89,7 @@ const patchSchema = z.object({
   labels: z.array(z.string().max(60)).max(40).optional(),
   estimate: z.string().max(40).nullable().optional(),
   resolution: z.enum(["DONE", "WONT_DO", "DUPLICATE", "CANNOT_REPRODUCE"]).optional(),
+  paused: z.boolean().optional(),
   campaign: campaignSchema.optional(),
 });
 
@@ -113,6 +114,7 @@ export async function updateTaskAction(taskId: string, values: TaskPatchValues) 
     if (v.labels !== undefined) patch.labels = v.labels;
     if (v.reporterId !== undefined) patch.reporterId = v.reporterId;
     if (v.resolution !== undefined) patch.resolution = v.resolution;
+    if (v.paused !== undefined) patch.paused = v.paused;
     if (v.estimate !== undefined) {
       const minutes = v.estimate ? parseDuration(v.estimate) : null;
       if (v.estimate && minutes === null) throw new Forbidden("Write the estimate like 2h 30m, 1d or 1w.");

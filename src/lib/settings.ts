@@ -19,6 +19,21 @@ export const SETTING_DEFAULTS = {
   branding: { appName: "Arvo", agencyName: "", logoUrl: "", accent: "#5B6CFF" },
   locale: { currency: "INR", timezone: "Asia/Kolkata" },
   reminders: { daysBefore: 1, notifyOverdue: true },
+  /** Work-in-progress limits per person. 0 means no limit. */
+  work: { maxInProgress: 1, maxPaused: 2 },
+  /** Phone push through ntfy. Saved per agency (scope = organisation id). */
+  push: {
+    enabled: false,
+    serverUrl: "https://ntfy.sh",
+    accessToken: "",
+    assigned: true,
+    comment: true,
+    mention: true,
+    approval: true,
+    reminder: true,
+    completed: true,
+    other: true,
+  },
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
@@ -33,6 +48,8 @@ export const SECRET_FIELDS: Record<SettingKey, string[]> = {
   branding: [],
   locale: [],
   reminders: [],
+  work: [],
+  push: ["accessToken"],
 };
 
 export async function getSettings<K extends SettingKey>(key: K, scope = "platform"): Promise<SettingValue<K>> {
@@ -47,12 +64,12 @@ export async function getSettings<K extends SettingKey>(key: K, scope = "platfor
   }
 }
 
-/** Saves a group. Empty secret fields keep their stored value. */
-export async function saveSettings<K extends SettingKey>(key: K, patch: Partial<SettingValue<K>>, scope = "platform") {
+/** Saves a group. Empty secret fields keep their stored value, unless named in `clear`. */
+export async function saveSettings<K extends SettingKey>(key: K, patch: Partial<SettingValue<K>>, scope = "platform", clear: string[] = []) {
   const current = await getSettings(key, scope);
   const next: Record<string, unknown> = { ...current };
   for (const [field, value] of Object.entries(patch)) {
-    if (SECRET_FIELDS[key].includes(field) && (value === "" || value == null)) continue;
+    if (SECRET_FIELDS[key].includes(field) && (value === "" || value == null) && !clear.includes(field)) continue;
     next[field] = value;
   }
   const encrypted = SECRET_FIELDS[key].length > 0;

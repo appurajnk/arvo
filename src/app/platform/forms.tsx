@@ -10,6 +10,7 @@ import {
   saveEmail,
   saveGoogle,
   saveStorage,
+  saveWorkLimits,
   sendTestEmail,
   testAiConnection,
   testStorageConnection,
@@ -588,5 +589,51 @@ export function DemoPanel({ present }: { present: boolean }) {
       )}
       <Notice msg={msg} />
     </div>
+  );
+}
+
+// ---------- Work limits ----------
+
+export function WorkLimitsForm({ maxInProgress, maxPaused }: { maxInProgress: number; maxPaused: number }) {
+  const [v, setV] = useState({ maxInProgress: String(maxInProgress), maxPaused: String(maxPaused) });
+  const { pending, msg, go } = useAction();
+  return (
+    <form
+      className="max-w-2xl space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go(() => saveWorkLimits(v), "Work limits saved. They apply to the next move.");
+      }}
+    >
+      <Card>
+        <SectionTitle help="workLimits">Limits per person</SectionTitle>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Tasks in progress at once"
+            required
+            help="The most tasks one person can be working on at the same time. Moving another task into an in-progress column is refused until one is completed or paused."
+            hint="Whole number. 1 is recommended. 0 = no limit."
+          >
+            <input className="field" type="number" min={0} max={50} step={1} required value={v.maxInProgress} onChange={(e) => setV((s) => ({ ...s, maxInProgress: e.target.value }))} />
+          </Field>
+          <Field
+            label="Tasks on pause at once"
+            required
+            help="The most tasks one person can keep paused. Pausing another is refused until one is completed or moved back to To do."
+            hint="Whole number. 0 = no limit."
+          >
+            <input className="field" type="number" min={0} max={50} step={1} required value={v.maxPaused} onChange={(e) => setV((s) => ({ ...s, maxPaused: e.target.value }))} />
+          </Field>
+        </div>
+        <p className="mt-4 text-[12.5px] text-muted">
+          Every in-progress column counts, including review columns. Campaigns are not limited or timed. A task that has subtasks does not use a slot itself - its subtasks do. Tasks already over a new limit stay
+          where they are; only new moves are checked.
+        </p>
+      </Card>
+      <Notice msg={msg} />
+      <Button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </Button>
+    </form>
   );
 }

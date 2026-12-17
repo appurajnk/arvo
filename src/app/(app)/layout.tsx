@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     },
     {
       title: "Insight",
-      items: [...item(can(p, "reports", "view"), "/reports", "Reports", "reports"), ...item(true, "/notifications", "Notifications", "notifications", unread)],
+      items: [...item(can(p, "reports", "view"), "/reports", "Reports", "reports"), ...item(can(p, "reports", "view") && can(p, "tasks", "view"), "/time", "Time analytics", "time"), ...item(true, "/notifications", "Notifications", "notifications", unread)],
     },
     {
       title: "Agency",
@@ -46,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...item(can(p, "employees", "view"), "/admin/employees", "Employees", "employees"),
         ...item(can(p, "roles", "manage"), "/admin/roles", "Roles & permissions", "roles"),
         ...item(can(p, "settings", "manage"), "/admin/channels", "Channels", "channels"),
+        ...item(can(p, "settings", "manage"), "/admin/push", "Phone notifications", "push"),
       ],
     },
   ];

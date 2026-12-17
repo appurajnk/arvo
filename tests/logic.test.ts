@@ -142,3 +142,49 @@ describe("Google Drive links", () => {
     expect(parseOpenGraph("<title>Only a title</title>").title).toBe("Only a title");
   });
 });
+
+import { fmtClock } from "@/lib/format";
+import { average, limitMessage, median, trackedSeconds } from "@/lib/work-math";
+
+describe("work tracking", () => {
+  it("explains a refused move to in progress", () => {
+    const own = limitMessage("start", { self: true, name: "" }, 1, 1, 'FM-3 "Banner"');
+    expect(own).toContain("cannot be moved to in progress");
+    expect(own).toContain("You already have 1 task in progress");
+    expect(own).toContain("Complete it or pause it");
+    expect(limitMessage("start", { self: false, name: "Asha" }, 2, 2, "")).toContain("Asha already has 2 tasks in progress");
+  });
+  it("explains a refused pause", () => {
+    const msg = limitMessage("pause", { self: true, name: "" }, 2, 2, "");
+    expect(msg).toContain("You already have 2 tasks on pause");
+    expect(msg).toContain("Complete one, or move one back to To do");
+  });
+  it("adds the running stretch to finished time", () => {
+    const start = new Date("2026-01-01T10:00:00Z");
+    expect(trackedSeconds({ workSeconds: 600, activeSince: start }, start.getTime() + 90_000)).toBe(690);
+    expect(trackedSeconds({ workSeconds: 600, activeSince: null })).toBe(600);
+  });
+  it("summarises and formats times", () => {
+    expect(median([1, 9, 5])).toBe(5);
+    expect(median([1, 3])).toBe(2);
+    expect(average([])).toBe(0);
+    expect(fmtClock(94200)).toBe("26h 10m");
+    expect(fmtClock(30)).toBe("<1m");
+  });
+});
+
+import { newTopic, normalizeServerUrl } from "@/lib/push";
+
+describe("phone push", () => {
+  it("makes long random topics", () => {
+    expect(newTopic()).toMatch(/^arvo-[0-9a-f]{32}$/);
+    expect(newTopic()).not.toBe(newTopic());
+  });
+  it("accepts only public https ntfy servers", () => {
+    expect(normalizeServerUrl("https://ntfy.sh/")).toBe("https://ntfy.sh");
+    expect(normalizeServerUrl(" https://push.agency.example ")).toBe("https://push.agency.example");
+    for (const bad of ["http://ntfy.sh", "https://localhost", "https://127.0.0.1", "https://10.0.0.5", "https://[::1]", "https://intranet", "https://ntfy.internal", "https://user:pw@ntfy.sh", "https://ntfy.sh/?x=1", "ntfy.sh", ""]) {
+      expect(normalizeServerUrl(bad)).toBeNull();
+    }
+  });
+});

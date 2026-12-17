@@ -83,6 +83,18 @@ Uploads go straight from the browser to the bucket using short-lived signed URLs
 
 For Cloudflare R2 use endpoint `https://<account-id>.r2.cloudflarestorage.com` and region `auto`.
 
+## Work limits, time tracking and phone notifications
+
+**Work limits** (platform panel → Work limits). Each person may have a set number of tasks in progress (default 1) and on pause (default 2) at once; 0 switches a limit off. A move or pause that would go over is refused with a message saying what to finish, pause or move back first. Every in-progress column counts, including review columns. Campaigns are not limited, and a task with subtasks does not use a slot itself.
+
+**Automatic timer.** The timer starts when a task enters an in-progress column, stops while it is paused (Pause / Resume on the card and in the task view) and ends when the task is done. It counts clock time, so a task left in progress overnight keeps counting. Results are under **Time analytics** in the agency app, for roles with the Reports permission.
+
+**Phone notifications through ntfy** (agency app → Phone notifications, needs "Agency settings: Manage"). The agency admin switches it on, chooses the server (https://ntfy.sh by default, or a self-hosted ntfy server with an optional access token) and which kinds of alert go to phones. Each person then opens Notifications → "Notifications on your phone", installs the ntfy app and subscribes to their private topic. Topic names act like passwords: anyone who knows one can read that person's alerts, and alert text passes through the ntfy server.
+
+**Google Drive links.** A task can hold links to Drive, Docs, Sheets, Slides and Forms. If the file is shared as "Anyone with the link", its title and preview image are shown. The server only ever requests drive.google.com and docs.google.com.
+
+Database tests for the limits and timer run when `TEST_DATABASE_URL` points at a migrated PostgreSQL: `TEST_DATABASE_URL=... npx vitest run tests/db.test.ts`.
+
 ## Development
 
 ```bash

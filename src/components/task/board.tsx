@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { moveTaskAction } from "@/app/actions/tasks";
 import { InfoTip } from "@/components/ui/info-tip";
 import { TaskCard } from "./card";
+import { useApp } from "./provider";
 
 export type BoardColumn = { id: string; title: string; category: "TODO" | "IN_PROGRESS" | "DONE" };
 
@@ -30,6 +31,7 @@ export function KanbanBoard({ columns, tasks, mode, emptyHint }: Props) {
   const [, start] = useTransition();
   const router = useRouter();
   const dndId = useId();
+  const { flash } = useApp();
   useEffect(() => setItems(tasks), [tasks]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
@@ -52,6 +54,7 @@ export function KanbanBoard({ columns, tasks, mode, emptyHint }: Props) {
       if (!res.ok) {
         setItems(before);
         setError(res.error);
+        flash(res.error);
       }
       router.refresh();
     });

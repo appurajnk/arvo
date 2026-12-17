@@ -1,8 +1,11 @@
 "use client";
 
-import { CalendarDays, MessageSquare, Paperclip } from "lucide-react";
+import { CalendarDays, MessageSquare, Paperclip, Pause, Play, Timer } from "lucide-react";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { updateTaskAction } from "@/app/actions/tasks";
 import type { TaskView } from "@/lib/task-service";
-import { dayKey, fmtDate } from "@/lib/format";
+import { dayKey, fmtClock, fmtDate } from "@/lib/format";
 import { TASK_TYPE } from "@/lib/help";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/core";
@@ -15,8 +18,18 @@ export function overdue(t: Pick<TaskView, "dueDate" | "statusCategory">, timezon
 
 /** A task as a pastel card. Used on boards and in the backlog. */
 export function TaskCard({ task, compact, className }: { task: TaskView; compact?: boolean; className?: string }) {
-  const { openTask, timezone } = useApp();
+  const { openTask, timezone, flash } = useApp();
+  const [busy, start] = useTransition();
+  const router = useRouter();
   const late = overdue(task, timezone);
+  const timed = task.type !== "EPIC" && task.statusCategory === "IN_PROGRESS";
+  const tracked = task.workSeconds + (task.activeSince ? Math.max(0, Math.round((Date.now() - new Date(task.activeSince).getTime()) / 1000)) : 0);
+  const togglePause = () =>
+    start(async () => {
+      const res = await updateTaskAction(task.id, { paused: !task.paused });
+      if (!res.ok) flash(res.error);
+      router.refresh();
+    });
   const tone = TASK_TYPE[task.type]?.tone ?? "sky";
   return (
     <div
@@ -44,7 +57,33 @@ export function TaskCard({ task, compact, className }: { task: TaskView; compact
             <PriorityBadge value={task.priority} />
             {task.approvalStatus !== "NOT_SUBMITTED" && <ApprovalBadge value={task.approvalStatus} />}
             {late && <OverdueBadge />}
+            {task.paused && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-black/15 px-2 py-0.5 text-[11.5px] font-semibold" title="The timer is stopped. Press Resume to carry on.">
+                <Pause size={11} aria-hidden /> Paused
+              </span>
+            )}
           </div>
+          {timed && (
+            <div className="mt-2 flex items-center gap-2 text-[11.5px]">
+              <span className="inline-flex items-center gap-1 font-semibold tabular-nums" title={task.paused ? "Time worked so far (timer paused)" : "Time worked so far (timer running)"} suppressHydrationWarning>
+                <Timer size={12} aria-hidden /> {fmtClock(tracked)}
+              </span>
+              <button
+                type="button"
+                disabled={busy}
+                onPointerDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePause();
+                }}
+                className="ml-auto inline-flex items-center gap-1 rounded-full bg-black/10 px-2.5 py-1 font-semibold hover:bg-black/20 disabled:opacity-50"
+              >
+                {task.paused ? <Play size={11} aria-hidden /> : <Pause size={11} aria-hidden />}
+                {task.paused ? "Resume" : "Pause"}
+              </button>
+            </div>
+          )}
           <div className="mt-2.5 flex items-center gap-3 text-[11.5px] opacity-80">
             {task.key && <span className="font-semibold tabular-nums">{task.key}</span>}
             {task.dueDate && (

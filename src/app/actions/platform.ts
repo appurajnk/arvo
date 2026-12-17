@@ -222,3 +222,19 @@ export async function removeDemo() {
     await audit("platform.demo.removed", "Demo brands, people, projects and tasks deleted", email);
   });
 }
+
+// ---------- Work limits ----------
+
+const WorkInput = z.object({
+  maxInProgress: z.coerce.number().int("Use a whole number.").min(0, "Use a number from 0 to 50.").max(50, "Use a number from 0 to 50."),
+  maxPaused: z.coerce.number().int("Use a whole number.").min(0, "Use a number from 0 to 50.").max(50, "Use a number from 0 to 50."),
+});
+
+export async function saveWorkLimits(input: z.input<typeof WorkInput>) {
+  return run(async () => {
+    const email = await admin();
+    const v = WorkInput.parse(input);
+    await saveSettings("work", v);
+    await audit("platform.work.saved", `In progress per person: ${v.maxInProgress || "no limit"}; paused per person: ${v.maxPaused || "no limit"}`, email);
+  });
+}

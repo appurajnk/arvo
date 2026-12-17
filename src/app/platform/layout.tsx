@@ -14,6 +14,7 @@ const nav: NavGroup[] = [
       { href: "/platform/email", label: "Email", icon: "email" },
       { href: "/platform/ai", label: "AI", icon: "ai" },
       { href: "/platform/branding", label: "Branding & locale", icon: "branding" },
+      { href: "/platform/work", label: "Work limits", icon: "limits" },
     ],
   },
   {

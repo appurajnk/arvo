@@ -3,6 +3,9 @@
 import {
   BarChart3,
   Bell,
+  BellRing,
+  SlidersHorizontal,
+  Timer,
   Building2,
   Check,
   ChevronsUpDown,
@@ -62,6 +65,9 @@ const ICONS = {
   orgs: Building2,
   audit: FileClock,
   demo: Trash2,
+  limits: SlidersHorizontal,
+  time: Timer,
+  push: BellRing,
 } as const;
 
 export function NavLink({ href, label, icon, badge }: { href: string; label: string; icon: string; badge?: number }) {
