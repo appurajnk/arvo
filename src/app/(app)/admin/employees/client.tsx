@@ -12,6 +12,7 @@ export type Person = {
   name: string;
   email: string;
   department: string;
+  designation: string;
   active: boolean;
   isPlatformAdmin: boolean;
   status: "active" | "invited" | "off";
@@ -52,20 +53,20 @@ function RolePicker({ roles, value, onChange, held, canGrantSystem }: { roles: R
 
 export function EmployeesClient({ people, roles, canManage, canGrantSystem, selfId, timezone, statusLegend, roleLegend }: Props) {
   const [inviting, setInviting] = useState(false);
-  const [invite, setInvite] = useState({ name: "", email: "", department: "", roleIds: [] as string[] });
+  const [invite, setInvite] = useState({ name: "", email: "", department: "", designation: "", roleIds: [] as string[] });
   const [editing, setEditing] = useState<Person | null>(null);
-  const [edit, setEdit] = useState({ name: "", department: "", roleIds: [] as string[], active: true });
+  const [edit, setEdit] = useState({ name: "", department: "", designation: "", roleIds: [] as string[], active: true });
   const inviteAction = useAction();
   const editAction = useAction();
 
   const openInvite = () => {
     const fallback = roles.find((r) => r.name === "Employee") ?? roles.find((r) => !r.isSystem);
-    setInvite({ name: "", email: "", department: "", roleIds: fallback ? [fallback.id] : [] });
+    setInvite({ name: "", email: "", department: "", designation: "", roleIds: fallback ? [fallback.id] : [] });
     inviteAction.setMsg(null);
     setInviting(true);
   };
   const openEdit = (p: Person) => {
-    setEdit({ name: p.name, department: p.department, roleIds: p.roles.map((r) => r.id), active: p.active });
+    setEdit({ name: p.name, department: p.department, designation: p.designation, roleIds: p.roles.map((r) => r.id), active: p.active });
     editAction.setMsg(null);
     setEditing(p);
   };
@@ -96,6 +97,7 @@ export function EmployeesClient({ people, roles, canManage, canGrantSystem, self
               <tr>
                 <Th>Name</Th>
                 <Th help="The Google account this person signs in with.">Email</Th>
+                <Th help="designation">Designation</Th>
                 <Th help="The team the person works in, for example Design. For information only - it does not affect permissions.">Department</Th>
                 <Th help="roles" legends={[{ title: "Roles", items: roleLegend }]}>
                   Roles
@@ -120,6 +122,7 @@ export function EmployeesClient({ people, roles, canManage, canGrantSystem, self
                     </span>
                   </td>
                   <td className="break-all text-muted">{p.email}</td>
+                  <td>{p.designation || <span className="text-faint">-</span>}</td>
                   <td>{p.department || <span className="text-faint">-</span>}</td>
                   <td>
                     <span className="flex flex-wrap gap-1">
@@ -168,6 +171,9 @@ export function EmployeesClient({ people, roles, canManage, canGrantSystem, self
           <Field label="Google email" required help="inviteEmail" hint="Must be exactly the Google account they will sign in with.">
             <input className="field" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} required maxLength={200} autoComplete="off" spellCheck={false} placeholder="name@youragency.com" />
           </Field>
+          <Field label="Designation" help="designation">
+            <input className="field" value={invite.designation} onChange={(e) => setInvite({ ...invite, designation: e.target.value })} maxLength={120} placeholder="e.g. Senior Designer" />
+          </Field>
           <Field label="Department" help="Optional. The team the person works in, for example Design or Account Management.">
             <input className="field" value={invite.department} onChange={(e) => setInvite({ ...invite, department: e.target.value })} maxLength={120} />
           </Field>
@@ -200,6 +206,9 @@ export function EmployeesClient({ people, roles, canManage, canGrantSystem, self
         >
           <Field label="Full name" required help="How the person appears in assignee lists, comments and notifications.">
             <input className="field" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required maxLength={120} />
+          </Field>
+          <Field label="Designation" help="designation">
+            <input className="field" value={edit.designation} onChange={(e) => setEdit({ ...edit, designation: e.target.value })} maxLength={120} placeholder="e.g. Senior Designer" />
           </Field>
           <Field label="Department" help="Optional. The team the person works in, for example Design or Account Management.">
             <input className="field" value={edit.department} onChange={(e) => setEdit({ ...edit, department: e.target.value })} maxLength={120} />

@@ -141,6 +141,7 @@ export const HELP = {
   pushToken: "Only for a ntfy server that requires sign-in to publish. Create an access token on that server and paste it here. Stored encrypted.",
   pushMine: "Get Arvo's alerts on your phone through the free ntfy app. You subscribe the app to your private topic; Arvo sends your alerts there.",
   pushTopic: "Your private address for alerts. Anyone who knows it can read your alerts, so treat it like a password and do not share it. If it leaks, create a new one.",
+  designation: "Optional. The person's job title, for example Senior Designer or Account Manager. For information only - it does not affect permissions.",
   taskReporter: "The person who raised the task and should hear when it is done. Defaults to whoever created it.",
   taskLabels: "Free-form tags for grouping and finding tasks, for example 'diwali' or 'needs-copy'. Type one and press Enter.",
   taskStart: "The day work is planned to begin.",

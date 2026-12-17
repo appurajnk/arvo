@@ -78,6 +78,8 @@ model User {
   name            String
   image           String?
   department      String?
+  /// Job title, for example "Senior Designer".
+  designation     String?
   active          Boolean  @default(true)
   isPlatformAdmin Boolean  @default(false)
   isDemo          Boolean  @default(false)

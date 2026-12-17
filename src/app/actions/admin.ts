@@ -18,6 +18,7 @@ async function allowed(module: string, action: string): Promise<MemberContext> {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const Name = z.string().trim().min(1, "A name is required.").max(120, "That name is too long.");
 const Department = z.string().trim().max(120, "That department name is too long.");
+const Designation = z.string().trim().max(120, "That designation is too long.");
 const RoleIds = z.array(z.string().min(1)).max(50);
 
 /** Keeps only role ids that belong to this agency. */
@@ -44,6 +45,7 @@ const InviteInput = z.object({
   name: Name,
   email: z.string().trim().toLowerCase().max(200).regex(EMAIL_RE, "Enter a valid email address."),
   department: Department,
+  designation: Designation,
   roleIds: RoleIds.min(1, "Choose at least one role."),
 });
 
@@ -63,11 +65,11 @@ export async function inviteEmployee(input: z.input<typeof InviteInput>) {
         // Deactivated and still belonging to another agency: not ours to switch back on.
         if (memberships.length > 0) throw new Forbidden(`${v.email} has been deactivated in another agency and cannot sign in. That agency must reactivate the account first.`);
         // Deactivated and in no agency at all: inviting them again brings the account back.
-        user = await prisma.user.update({ where: { id: user.id }, data: { active: true, name: v.name, department: v.department || null } });
+        user = await prisma.user.update({ where: { id: user.id }, data: { active: true, name: v.name, department: v.department || null, designation: v.designation || null } });
       }
       // Otherwise an existing account (for example from another agency) keeps its own name and department.
     } else {
-      user = await prisma.user.create({ data: { email: v.email, name: v.name, department: v.department || null } });
+      user = await prisma.user.create({ data: { email: v.email, name: v.name, department: v.department || null, designation: v.designation || null } });
     }
     const userId = user.id;
     await prisma.membership.createMany({ data: roles.map((r) => ({ userId, organizationId: ctx.orgId, roleId: r.id })), skipDuplicates: true });
@@ -89,6 +91,7 @@ const EmployeeInput = z.object({
   userId: z.string().min(1),
   name: Name,
   department: Department,
+  designation: Designation,
   roleIds: RoleIds,
   active: z.boolean(),
 });
@@ -123,7 +126,7 @@ export async function updateEmployee(input: z.input<typeof EmployeeInput>) {
     }
 
     await prisma.$transaction([
-      prisma.user.update({ where: { id: user.id }, data: { name: v.name, department: v.department || null, active: v.active } }),
+      prisma.user.update({ where: { id: user.id }, data: { name: v.name, department: v.department || null, designation: v.designation || null, active: v.active } }),
       prisma.membership.deleteMany({ where: { userId: user.id, organizationId: ctx.orgId, roleId: { notIn: [...keep] } } }),
       prisma.membership.createMany({ data: [...keep].map((roleId) => ({ userId: user.id, organizationId: ctx.orgId, roleId })), skipDuplicates: true }),
     ]);
@@ -135,6 +138,7 @@ export async function updateEmployee(input: z.input<typeof EmployeeInput>) {
     if (before !== after) changes.push(`roles: ${before || "none"} -> ${after || "none (removed from agency)"}`);
     if (user.name !== v.name) changes.push(`renamed to ${v.name}`);
     if ((user.department ?? "") !== v.department) changes.push(`department: ${v.department || "none"}`);
+    if ((user.designation ?? "") !== v.designation) changes.push(`designation: ${v.designation || "none"}`);
     if (changes.length) await audit("employee.updated", `${user.email}: ${changes.join("; ")}`, ctx.user.email, ctx.orgId);
   });
 }

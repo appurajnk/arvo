@@ -50,6 +50,7 @@ export default async function EmployeesPage() {
         name: u.name,
         email: u.email,
         department: u.department ?? "",
+        designation: u.designation ?? "",
         active: u.active,
         isPlatformAdmin: u.isPlatformAdmin,
         status: !u.active ? "off" : u.lastLoginAt ? "active" : "invited",

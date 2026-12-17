@@ -112,15 +112,15 @@ async function seedDemo(organizationId: string) {
   if (!employeeRole || !managerRole) return;
 
   const people: Record<string, string> = {};
-  for (const [name, department, role] of [
-    ["Anjali", "Design", employeeRole.id],
-    ["Rahul", "Production", employeeRole.id],
-    ["Arjun", "Performance Marketing", employeeRole.id],
-    ["Meera", "Account Management", managerRole.id],
+  for (const [name, department, designation, role] of [
+    ["Anjali", "Design", "Senior Designer", employeeRole.id],
+    ["Rahul", "Production", "Production Executive", employeeRole.id],
+    ["Arjun", "Performance Marketing", "Performance Marketer", employeeRole.id],
+    ["Meera", "Account Management", "Account Manager", managerRole.id],
   ] as const) {
     const u = await prisma.user.upsert({
       where: { email: `${name.toLowerCase()}@agency.example` },
-      create: { email: `${name.toLowerCase()}@agency.example`, name, department, isDemo: true },
+      create: { email: `${name.toLowerCase()}@agency.example`, name, department, designation, isDemo: true },
       update: {},
     });
     people[name] = u.id;
