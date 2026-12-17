@@ -140,6 +140,7 @@ export const HELP = {
   pushServer: "The ntfy service that relays alerts to phones. https://ntfy.sh is the free public one. If your agency runs its own ntfy server, enter its https address and people choose that server in the app.",
   pushToken: "Only for a ntfy server that requires sign-in to publish. Create an access token on that server and paste it here. Stored encrypted.",
   pushMine: "Get Arvo's alerts on your phone through the free ntfy app. You subscribe the app to your private topic; Arvo sends your alerts there.",
+  pairCode: "A 6-digit code that connects your phone without typing your long private topic. It works once and expires after 10 minutes. Never share it - whoever enters it receives your alerts.",
   pushTopic: "Your private address for alerts. Anyone who knows it can read your alerts, so treat it like a password and do not share it. If it leaks, create a new one.",
   designation: "Optional. The person's job title, for example Senior Designer or Account Manager. For information only - it does not affect permissions.",
   taskReporter: "The person who raised the task and should hear when it is done. Defaults to whoever created it.",

@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Sk, SkHeader, SkMetrics, SkPage, SkTable } from "@/components/ui/skeleton";
 
-const AUTH_PATHS = ["/login", "/setup", "/select-persona"];
+const AUTH_PATHS = ["/login", "/setup", "/select-persona", "/pair"];
 
 /**
  * Shown on a full page load while the frame around a page (sidebar and top bar) is still

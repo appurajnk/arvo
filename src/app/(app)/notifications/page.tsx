@@ -6,7 +6,6 @@ import { can } from "@/lib/permissions";
 import { requireMember } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { emailEnabled } from "@/lib/mailer";
-import QRCode from "qrcode";
 import { normalizeServerUrl } from "@/lib/push";
 import { MarkAllRead } from "./mark-read";
 import { PhoneCard } from "./phone";
@@ -23,8 +22,6 @@ export default async function NotificationsPage() {
     prisma.user.findUnique({ where: { id: ctx.user.id }, select: { ntfyTopic: true, pushEnabled: true } }),
   ]);
   const server = normalizeServerUrl(push.serverUrl);
-  const topicUrl = server && me?.ntfyTopic ? `${server}/${me.ntfyTopic}` : null;
-  const qr = topicUrl ? await QRCode.toString(topicUrl, { type: "svg", margin: 1, width: 168, color: { dark: "#1c1b1a", light: "#ffffff" } }) : null;
   const unread = items.filter((n) => !n.readAt).length;
 
   return (
@@ -52,7 +49,6 @@ export default async function NotificationsPage() {
         server={server ?? ""}
         topic={me?.ntfyTopic ?? null}
         enabled={me?.pushEnabled ?? true}
-        qr={qr}
       />
 
       {items.length ? (

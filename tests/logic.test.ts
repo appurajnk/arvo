@@ -173,11 +173,14 @@ describe("work tracking", () => {
   });
 });
 
-import { newTopic, normalizeServerUrl } from "@/lib/push";
+import { hashPairCode, newPairCode, newTopic, normalizeServerUrl } from "@/lib/push";
 
 describe("phone push", () => {
   it("makes long random topics", () => {
-    expect(newTopic()).toMatch(/^arvo-[0-9a-f]{32}$/);
+    expect(newTopic()).toMatch(/^arvo(-[a-z]{4}){5}$/);
+    expect(newPairCode()).toMatch(/^\d{6}$/);
+    expect(hashPairCode("123 456")).toBe(hashPairCode("123456"));
+    expect(hashPairCode("123456")).not.toBe(hashPairCode("123457"));
     expect(newTopic()).not.toBe(newTopic());
   });
   it("accepts only public https ntfy servers", () => {

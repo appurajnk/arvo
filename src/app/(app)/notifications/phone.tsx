@@ -2,24 +2,42 @@
 
 import { ChevronDown, Smartphone } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { connectPhoneAction, resetMyTopicAction, setMyPushAction, testMyPushAction } from "@/app/actions/push";
+import { useEffect, useState } from "react";
+import { resetMyTopicAction, setMyPushAction, startPairingAction, testMyPushAction } from "@/app/actions/push";
 import { Check, CopyBlock, Notice, useAction } from "@/components/admin/kit";
-import { Badge, Button, Card, SectionTitle } from "@/components/ui/core";
+import { Badge, Button, Card } from "@/components/ui/core";
 import { InfoTip } from "@/components/ui/info-tip";
 
-type Props = { available: boolean; canManage: boolean; server: string; topic: string | null; enabled: boolean; qr: string | null };
-
-const ANDROID = "https://play.google.com/store/apps/details?id=io.heckel.ntfy";
-const IOS = "https://apps.apple.com/us/app/ntfy/id1625396347";
+type Props = { available: boolean; canManage: boolean; server: string; topic: string | null; enabled: boolean };
+type Pairing = { code: string; qr: string; pairUrl: string; until: number };
 
 /** Lets each person connect their own phone to receive alerts through the ntfy app. */
-export function PhoneCard({ available, canManage, server, topic, enabled, qr }: Props) {
+export function PhoneCard({ available, canManage, server, topic, enabled }: Props) {
   const [open, setOpen] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [pairing, setPairing] = useState<Pairing | null>(null);
+  const [left, setLeft] = useState(0);
   const { pending, msg, go } = useAction();
   const host = server.replace(/^https:\/\//, "");
-  const publicServer = host === "ntfy.sh";
   const status = !available ? "Not available" : !topic ? "Not set up" : enabled ? "On" : "Off";
+
+  // Count the code down, and drop it when it expires.
+  useEffect(() => {
+    if (!pairing) return;
+    const tick = () => {
+      const s = Math.max(0, Math.round((pairing.until - Date.now()) / 1000));
+      setLeft(s);
+      if (!s) setPairing(null);
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [pairing]);
+
+  const getCode = () =>
+    go(() => startPairingAction(), (d) => {
+      setPairing({ code: d.code, qr: d.qr, pairUrl: d.pairUrl, until: Date.now() + d.minutes * 60_000 });
+    });
 
   return (
     <Card className="mb-5">
@@ -44,92 +62,83 @@ export function PhoneCard({ available, canManage, server, topic, enabled, qr }: 
                 "Ask an agency admin to switch them on."
               )}
             </p>
-          ) : !topic ? (
-            <>
-              <p className="text-muted">Get your Arvo alerts as push notifications through ntfy, a free app for iPhone and Android. It takes about a minute.</p>
-              <Button disabled={pending} onClick={() => go(() => connectPhoneAction())}>
-                {pending ? "Preparing…" : "Set up my phone"}
-              </Button>
-            </>
           ) : (
             <>
-              <ol className="space-y-4 text-[13.5px]">
-                <li>
-                  <p className="font-semibold">1. Install the ntfy app on your phone</p>
-                  <p className="mt-1 flex flex-wrap gap-2">
-                    <a href={ANDROID} target="_blank" rel="noopener noreferrer" className="rounded-full bg-bg px-3 py-1.5 text-[12.5px] font-semibold hover:opacity-80">
-                      Android - Google Play
-                    </a>
-                    <a href={IOS} target="_blank" rel="noopener noreferrer" className="rounded-full bg-bg px-3 py-1.5 text-[12.5px] font-semibold hover:opacity-80">
-                      iPhone - App Store
-                    </a>
-                  </p>
-                </li>
-                <li>
-                  <p className="flex items-center gap-1.5 font-semibold">
-                    2. Subscribe the app to your private topic <InfoTip help="pushTopic" label="About your private topic" />
-                  </p>
-                  <p className="mt-1 text-muted">
-                    In the ntfy app tap <b className="text-ink">+</b> (Subscribe to topic) and enter this topic name exactly.
-                    {!publicServer && (
-                      <>
-                        {" "}
-                        Turn on <b className="text-ink">Use another server</b> and enter <b className="text-ink">{server}</b>.
-                      </>
-                    )}
-                  </p>
-                  <div className="mt-2">
-                    <CopyBlock value={topic} label="Copy topic" />
+              <p className="flex items-center gap-1.5 text-muted">
+                Get your alerts as push notifications through ntfy, a free app for iPhone and Android. <InfoTip help="pushMine" label="How phone notifications work" />
+              </p>
+
+              {pairing ? (
+                <div className="flex flex-wrap items-center gap-5 rounded-3xl bg-bg p-4">
+                  <div className="h-[168px] w-[168px] shrink-0 overflow-hidden rounded-2xl bg-white p-1" role="img" aria-label="QR code that opens the pairing page with your code filled in" dangerouslySetInnerHTML={{ __html: pairing.qr }} />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="text-[13.5px]">
+                      <b>On your phone</b>, scan the QR code with the camera, or open <b className="break-all">{pairing.pairUrl}</b> and enter this code:
+                    </p>
+                    <p className="font-display flex items-center gap-2 text-[34px] font-semibold leading-none tracking-[0.18em] tabular-nums" aria-label={`Pairing code ${pairing.code.split("").join(" ")}`}>
+                      {pairing.code.slice(0, 3)} {pairing.code.slice(3)}
+                      <InfoTip help="pairCode" label="About the pairing code" />
+                    </p>
+                    <p className="text-[12.5px] text-muted" aria-live="off">
+                      Works once. Expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}. The phone page then walks you through the ntfy app.
+                    </p>
                   </div>
-                  {qr && (
-                    <div className="mt-3 flex flex-wrap items-center gap-4">
-                      <div className="h-[168px] w-[168px] shrink-0 overflow-hidden rounded-2xl bg-white p-1" role="img" aria-label="QR code that opens your topic" dangerouslySetInnerHTML={{ __html: qr }} />
-                      <div className="min-w-0 flex-1 space-y-2 text-[12.5px] text-muted">
-                        <p>Or scan this with your phone&apos;s camera to open your topic, then choose Subscribe. On Android it opens straight in the ntfy app; on iPhone it may open in the browser, in which case type the topic name into the app instead.</p>
-                        <p>
-                          Reading this on your phone?{" "}
-                          <a href={`ntfy://${host}/${topic}`} className="font-semibold text-ink underline">
-                            Open in the ntfy app
-                          </a>{" "}
-                          (Android).
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </li>
-                <li>
-                  <p className="font-semibold">3. Check that it works</p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <Button size="sm" disabled={pending || !enabled} onClick={() => go(() => testMyPushAction(), (text) => ({ ok: true, text }))}>
-                      {pending ? "Sending…" : "Send a test to my phone"}
+                </div>
+              ) : (
+                <Button disabled={pending} onClick={getCode}>
+                  {pending ? "Preparing…" : topic ? "Connect a phone (get a code)" : "Set up my phone"}
+                </Button>
+              )}
+
+              {topic && (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <Button size="sm" variant="soft" disabled={pending || !enabled} onClick={() => go(() => testMyPushAction(), (text) => ({ ok: true, text }))}>
+                      Send a test to my phone
                     </Button>
+                    <Check checked={enabled} disabled={pending} onChange={(x) => go(() => setMyPushAction(x))}>
+                      Send my alerts to my phone
+                    </Check>
                   </div>
-                </li>
-              </ol>
 
-              <Notice msg={msg} />
-
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
-                <Check checked={enabled} disabled={pending} onChange={(x) => go(() => setMyPushAction(x))}>
-                  Send my alerts to my phone
-                </Check>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="text-[12.5px] font-semibold text-muted underline hover:text-ink"
-                  onClick={() => {
-                    if (window.confirm("Create a new private topic? Your phone stops receiving alerts until you subscribe to the new topic.")) go(() => resetMyTopicAction(), "New topic created. Subscribe to it in the ntfy app.");
-                  }}
-                >
-                  Create a new topic
-                </button>
-              </div>
+                  <div>
+                    <button type="button" aria-expanded={manual} onClick={() => setManual((v) => !v)} className="flex items-center gap-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">
+                      <ChevronDown size={14} className={manual ? "rotate-180 transition-transform" : "transition-transform"} aria-hidden />
+                      Set up by hand instead
+                    </button>
+                    {manual && (
+                      <div className="mt-2.5 space-y-2.5 text-[13px]">
+                        <p className="flex items-center gap-1.5 text-muted">
+                          In the ntfy app tap <b className="text-ink">+</b> and enter this topic name
+                          {host !== "ntfy.sh" && (
+                            <>
+                              , with <b className="text-ink">Use another server</b> set to <b className="text-ink">{server}</b>
+                            </>
+                          )}
+                          . <InfoTip help="pushTopic" label="About your private topic" />
+                        </p>
+                        <CopyBlock value={topic} label="Copy topic" />
+                        <button
+                          type="button"
+                          disabled={pending}
+                          className="text-[12.5px] font-semibold text-muted underline hover:text-ink"
+                          onClick={() => {
+                            if (window.confirm("Create a new private topic? Phones connected to the old one stop receiving alerts until you connect them again.")) {
+                              setPairing(null);
+                              go(() => resetMyTopicAction(), "New topic created. Connect your phone again.");
+                            }
+                          }}
+                        >
+                          Create a new topic
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </>
           )}
-          {!available || !topic ? <Notice msg={msg} /> : null}
-          <SectionTitle className="!mb-0 !text-[12px] font-normal text-faint" help="pushMine">
-            How this works
-          </SectionTitle>
+          <Notice msg={msg} />
         </div>
       )}
     </Card>

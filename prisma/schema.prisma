@@ -88,6 +88,9 @@ model User {
   /// Private ntfy topic this person's phone is subscribed to. Acts like a password.
   ntfyTopic       String?  @unique
   pushEnabled     Boolean  @default(true)
+  /// Hash of the short code that lets this person's phone fetch their topic. Valid until pairCodeExpiresAt, used once.
+  pairCodeHash      String?   @unique
+  pairCodeExpiresAt DateTime?
 
   memberships    Membership[]
   projectMembers ProjectMember[]

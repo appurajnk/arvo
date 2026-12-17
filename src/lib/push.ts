@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { getSettings } from "./settings";
@@ -33,8 +33,27 @@ const TAGS: Record<PushKind, string> = {
   other: "bell",
 };
 
+const CONSONANTS = "bdfghjklmnprstvz";
+const VOWELS = "aeiou";
+
+/**
+ * A private topic that is easy to read out and type: five made-up four-letter words,
+ * for example "arvo-kobi-tame-ruso-fila-nedo". About 63 bits of randomness.
+ */
 export function newTopic(): string {
-  return `arvo-${randomBytes(16).toString("hex")}`;
+  const word = () => Array.from({ length: 2 }, () => CONSONANTS[randomInt(CONSONANTS.length)]! + VOWELS[randomInt(VOWELS.length)]!).join("");
+  return `arvo-${Array.from({ length: 5 }, word).join("-")}`;
+}
+
+export const PAIR_CODE_MINUTES = 10;
+
+/** A six-digit pairing code. Short on purpose: it is typed on a phone, works once and expires quickly. */
+export function newPairCode(): string {
+  return String(randomInt(1_000_000)).padStart(6, "0");
+}
+
+export function hashPairCode(code: string): string {
+  return createHash("sha256").update(`arvo-pair:${code.replace(/\D/g, "")}`).digest("hex");
 }
 
 /** Tidies a server address typed by an admin. Returns null when it is not a usable https address. */

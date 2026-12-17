@@ -4,19 +4,32 @@ import { z } from "zod";
 import { run } from "@/lib/action";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/permissions";
-import { newTopic, normalizeServerUrl, testPush } from "@/lib/push";
+import QRCode from "qrcode";
+import { PAIR_CODE_MINUTES, hashPairCode, newPairCode, newTopic, normalizeServerUrl, testPush } from "@/lib/push";
 import { Forbidden, requireMember } from "@/lib/session";
 import { audit, getSettings, saveSettings } from "@/lib/settings";
 
 /* ---------- each person's own phone ---------- */
 
-/** Creates the person's private topic the first time, and switches their push on. */
-export async function connectPhoneAction() {
+/**
+ * Makes a short code the person types on their phone at /pair. The phone exchanges it for
+ * the private topic, so nobody has to copy the long topic by hand.
+ */
+export async function startPairingAction() {
   return run(async () => {
     const ctx = await requireMember();
     const me = await prisma.user.findUnique({ where: { id: ctx.user.id }, select: { ntfyTopic: true } });
-    await prisma.user.update({ where: { id: ctx.user.id }, data: { ntfyTopic: me?.ntfyTopic ?? newTopic(), pushEnabled: true } });
-    return null;
+    let code = newPairCode();
+    // Codes are unique while they are live; draw again on the rare clash.
+    for (let i = 0; i < 5 && (await prisma.user.findUnique({ where: { pairCodeHash: hashPairCode(code) }, select: { id: true } })); i++) code = newPairCode();
+    await prisma.user.update({
+      where: { id: ctx.user.id },
+      data: { ntfyTopic: me?.ntfyTopic ?? newTopic(), pushEnabled: true, pairCodeHash: hashPairCode(code), pairCodeExpiresAt: new Date(Date.now() + PAIR_CODE_MINUTES * 60_000) },
+    });
+    const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
+    const url = `${base}/pair?code=${code}`;
+    const qr = await QRCode.toString(url, { type: "svg", margin: 1, width: 168, color: { dark: "#1c1b1a", light: "#ffffff" } });
+    return { code, qr, pairUrl: `${base.replace(/^https?:\/\//, "")}/pair`, minutes: PAIR_CODE_MINUTES };
   });
 }
 
@@ -32,7 +45,7 @@ export async function setMyPushAction(enabled: boolean) {
 export async function resetMyTopicAction() {
   return run(async () => {
     const ctx = await requireMember();
-    await prisma.user.update({ where: { id: ctx.user.id }, data: { ntfyTopic: newTopic() } });
+    await prisma.user.update({ where: { id: ctx.user.id }, data: { ntfyTopic: newTopic(), pairCodeHash: null, pairCodeExpiresAt: null } });
     return null;
   });
 }
