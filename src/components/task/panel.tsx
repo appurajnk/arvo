@@ -34,6 +34,7 @@ import { Avatar, Badge, Bar, Button, SectionTitle } from "@/components/ui/core";
 import { InfoTip } from "@/components/ui/info-tip";
 import { ApprovalBadge, OverdueBadge, StatusBadge, TypeIcon } from "@/components/ui/badges";
 import { SidePanel } from "@/components/ui/dialog";
+import { Sk } from "@/components/ui/skeleton";
 import { useApp } from "./provider";
 import { overdue } from "./card";
 
@@ -259,7 +260,63 @@ export function TaskPanel({ taskId, onClose, onOpenTask }: { taskId: string | nu
       }
     >
       {state === "missing" && <p className="rounded-2xl bg-surface p-5 text-muted">This task was deleted, or your current role is not allowed to see it.</p>}
-      {state === "loading" && !detail && <div className="h-40 animate-pulse rounded-3xl bg-surface" />}
+      {state === "loading" && !detail && (
+        <div role="status" aria-busy="true" className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_348px]">
+          <span className="sr-only">Loading task…</span>
+          <div className="min-w-0 space-y-6">
+            <div>
+              <Sk className="h-[34px] w-3/4" />
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {["w-28", "w-36", "w-32", "w-28"].map((w, i) => (
+                  <Sk key={i} className={`h-8 ${w} !rounded-full`} />
+                ))}
+              </div>
+            </div>
+            <div>
+              <Sk className="mb-3 h-[22px] w-28" />
+              <Sk className="h-[150px] w-full !rounded-2xl" />
+            </div>
+            <div>
+              <Sk className="mb-3 h-[22px] w-24" />
+              <Sk className="h-[40px] w-full !rounded-2xl" />
+              <Sk className="mt-1.5 h-[40px] w-full !rounded-2xl" />
+            </div>
+            <div>
+              <Sk className="mb-3 h-[22px] w-32" />
+              <Sk className="h-[40px] w-full !rounded-2xl" />
+            </div>
+            <div>
+              <Sk className="mb-3 h-[22px] w-20" />
+              <div className="mb-3 flex gap-1.5">
+                {["w-28", "w-24", "w-24"].map((w, i) => (
+                  <Sk key={i} className={`h-[31px] ${w} !rounded-full`} />
+                ))}
+              </div>
+              <Sk className="h-[62px] w-full !rounded-2xl" />
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <Sk className="mb-1.5 h-[18px] w-14" />
+              <Sk className="h-[42px] w-full !rounded-2xl" />
+            </div>
+            <div className="space-y-2.5 rounded-3xl bg-surface p-4">
+              <Sk className="h-[20px] w-16" />
+              {Array.from({ length: 10 }, (_, i) => (
+                <div key={i} className="grid grid-cols-[116px_minmax(0,1fr)] items-center gap-2">
+                  <Sk className="h-[18px] w-20" />
+                  <Sk className="h-[42px] w-full !rounded-2xl" />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2.5 rounded-3xl bg-surface p-4">
+              <Sk className="h-[20px] w-28" />
+              <Sk className="h-2.5 w-full !rounded-full" />
+              <Sk className="h-[42px] w-full !rounded-2xl" />
+            </div>
+          </div>
+        </div>
+      )}
       {detail && t && (
         <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_348px]">
           {/* ---------------- main column ---------------- */}
