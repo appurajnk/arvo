@@ -26,12 +26,13 @@ export function SkPage({ children, label = "Loading" }: { children: ReactNode; l
 }
 
 /** Stands in for PageHeader: title, optional subtitle, optional action buttons on the right. */
-export function SkHeader({ subtitle = true, actions = 0, titleWidth = "w-52" }: { subtitle?: boolean; actions?: number; titleWidth?: string }) {
+export function SkHeader({ subtitle = true, actions = 0, titleWidth = "w-52", lines = 1 }: { subtitle?: boolean; actions?: number; titleWidth?: string; /** how many lines the real subtitle wraps to */ lines?: 1 | 2 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
         <Sk className={cn("h-8", titleWidth)} />
         {subtitle && <Sk className="mt-2 h-4 w-full max-w-xl" />}
+        {subtitle && lines === 2 && <Sk className="mt-[5px] h-4 w-2/5 max-w-xs" />}
       </div>
       {actions > 0 && (
         <div className="flex flex-wrap items-center gap-2">
