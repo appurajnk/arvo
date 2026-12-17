@@ -1,6 +1,5 @@
 import type { Priority, StatusCategory, TaskType } from "@prisma/client";
 import { prisma } from "./db";
-import { randomToken, sha256 } from "./crypto";
 import { DEFAULT_ROLES } from "./permissions";
 import { getSettings } from "./settings";
 
@@ -45,7 +44,7 @@ export async function createDefaultChannels(organizationId: string) {
 
 /**
  * Runs on every server start. Idempotent: creates the default agency, roles and platform admin,
- * issues a setup token while Google sign-in is not configured, and loads demo data once.
+ * points to first-run setup while Google sign-in is not configured, and loads demo data once.
  */
 export async function ensureBootstrap() {
   let org = await prisma.organization.findFirst({ orderBy: { createdAt: "asc" } });
@@ -69,15 +68,11 @@ export async function ensureBootstrap() {
 
   const google = await getSettings("google");
   if (!google.clientId || !google.clientSecret) {
-    const token = randomToken(18);
-    await prisma.setupToken.deleteMany({ where: { usedAt: null } });
-    await prisma.setupToken.create({ data: { tokenHash: sha256(token) } });
     const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
     console.log("\n==================== ARVO FIRST-RUN SETUP ====================");
     console.log(" Google sign-in is not configured yet.");
-    console.log(` Open:        ${base}/setup`);
-    console.log(` Setup token: ${token}`);
-    console.log(" The token works once and is replaced on every restart.");
+    console.log(` Open ${base}/setup and enter the platform admin email,`);
+    console.log(" the Google client ID and the client secret.");
     console.log("==============================================================\n");
   }
 

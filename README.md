@@ -31,10 +31,10 @@ Only four environment variables exist. Everything else is set in the platform pa
 ## First run
 
 1. Start the app. Migrations run automatically, then the default agency, roles, the platform admin and demo data are created.
-2. The container log prints a block titled **ARVO FIRST-RUN SETUP** with a one-time **setup token**. (It is replaced on every restart until setup is done.)
+2. Until Google sign-in is configured, `<APP_URL>/setup` is open. It asks for the platform admin email (the `PLATFORM_ADMIN_EMAIL` value) instead of a token, so nothing changes between restarts.
 3. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) create an **OAuth client ID** of type *Web application* and add this **Authorised redirect URI**:
    `<APP_URL>/api/auth/callback/google`
-4. Open `<APP_URL>/setup`, paste the token, client ID and client secret.
+4. Open `<APP_URL>/setup`, enter the platform admin email, the client ID and the client secret. The page closes once they are saved.
 5. Sign in with the `PLATFORM_ADMIN_EMAIL` Google account. Choose **Platform Admin** to configure storage, email and branding, or **Admin** to use the workspace.
 6. Invite people under **Agency → Employees**. Sign-in is refused for any Google account that has not been added there.
 

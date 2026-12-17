@@ -27,7 +27,7 @@ export default async function SetupPage() {
         </>
       ) : (
         <>
-          <p className="mt-1 text-muted">Connect Google sign-in so people can log in. You need the one-time setup token from the server logs.</p>
+          <p className="mt-1 text-muted">Connect Google sign-in so people can log in. This page closes once the details are saved.</p>
           <ol className="mt-5 list-decimal space-y-2 pl-5 text-[13px] text-muted">
             <li>
               In Google Cloud Console, open <b className="text-ink">APIs &amp; Services → Credentials</b> and create an <b className="text-ink">OAuth client ID</b> of type <b className="text-ink">Web application</b>.
@@ -36,7 +36,7 @@ export default async function SetupPage() {
               Under <b className="text-ink">Authorised redirect URIs</b> add exactly:
               <code className="mt-1.5 block select-all break-all rounded-xl bg-field px-3 py-2 text-[12.5px] text-ink">{redirectUri}</code>
             </li>
-            <li>Paste the client ID and secret below with the setup token.</li>
+            <li>Enter the platform admin email, then paste the client ID and secret below.</li>
           </ol>
           <SetupForm />
         </>

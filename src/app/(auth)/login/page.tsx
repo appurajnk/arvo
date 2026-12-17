@@ -51,7 +51,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="tone-butter mt-6 rounded-2xl px-4 py-3 text-[13px]">
           <p className="font-semibold">Google sign-in is not set up yet.</p>
           <p className="mt-1">
-            The person installing Arvo needs to finish first-run setup with the one-time token printed in the server logs.{" "}
+            The person installing Arvo needs to finish first-run setup.{" "}
             <Link href="/setup" className="font-semibold underline">
               Open setup
             </Link>

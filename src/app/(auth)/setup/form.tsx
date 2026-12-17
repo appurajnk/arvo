@@ -8,8 +8,8 @@ export function SetupForm() {
   const [state, action, pending] = useActionState(completeSetup, null);
   return (
     <form action={action} className="mt-6 space-y-4">
-      <Field label="Setup token" required help="Printed in the server (container) logs when Arvo starts, under 'ARVO FIRST-RUN SETUP'. It works once and changes on every restart.">
-        <input name="token" className="field" required autoComplete="off" spellCheck={false} />
+      <Field label="Platform admin email" required help="The email address this installation was set up with (PLATFORM_ADMIN_EMAIL). It confirms you are the person installing Arvo. This is also the Google account you will sign in with first.">
+        <input name="email" type="email" className="field" required autoComplete="email" spellCheck={false} />
       </Field>
       <Field label="Google client ID" required help="Looks like 1234567890-abc…apps.googleusercontent.com">
         <input name="clientId" className="field" required autoComplete="off" spellCheck={false} />
